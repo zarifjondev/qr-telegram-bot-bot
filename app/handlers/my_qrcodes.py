@@ -6,7 +6,6 @@ import asyncio
 import logging
 
 from aiogram import F, Router
-from aiogram.filters import Command
 from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 from app.database.crud import get_or_create_user, get_qrcode_for_user, list_recent_qrcodes
@@ -21,7 +20,6 @@ router = Router(name="my_qrcodes")
 logger = logging.getLogger(__name__)
 
 
-@router.message(Command("my_qrcodes"))
 async def my_qrcodes_command(message: Message) -> None:
     """List the latest QR codes created by the current user."""
 

@@ -32,7 +32,7 @@ async def init_cache() -> None:
         return
 
     if settings.redis_url is None:
-        logger.warning("Redis is disabled because REDIS_URL is empty")
+        logger.info("Redis is disabled because REDIS_URL is empty")
         return
 
     async with _redis_init_lock:

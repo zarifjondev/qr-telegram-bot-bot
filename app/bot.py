@@ -11,7 +11,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramNetworkError
+from aiogram.exceptions import TelegramConflictError, TelegramNetworkError
 from aiogram.types import BotCommand, ErrorEvent
 
 from app.config import load_settings
@@ -33,7 +33,6 @@ async def _set_bot_commands(bot: Bot) -> None:
     commands = [
         BotCommand(command="start", description="Bot menyusini ochish"),
         BotCommand(command="help", description="Yordamni ko‘rsatish"),
-        BotCommand(command="my_qrcodes", description="Saqlangan QR kodlarni ko‘rish"),
     ]
     await bot.set_my_commands(commands)
 
@@ -89,6 +88,9 @@ async def main() -> None:
             await _startup(bot)
             await dp.start_polling(bot)
             break
+        except TelegramConflictError as error:
+            logger.warning("Another bot instance is running, retrying in 10s: %s", error)
+            await asyncio.sleep(10)
         except TelegramNetworkError as error:
             logger.warning("Telegram unreachable, retrying in 10s: %s", error)
             await asyncio.sleep(10)

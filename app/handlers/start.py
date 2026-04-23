@@ -18,7 +18,6 @@ from app.utils.keyboards import (
     START_MENU_QR_CREATE,
     build_start_menu,
 )
-from app.utils.progress import processing_message
 
 
 router = Router(name="start")
@@ -41,14 +40,13 @@ async def start_handler(message: Message) -> None:
     """Show the main menu and register the user."""
 
     try:
-        async with processing_message(message):
-            await _ensure_user(message)
-            await message.answer(
-                "Salom! Men professional QR botman.\n\n"
-                f"Matn yoki URL yuboring (maksimum {settings.max_qr_content_length} belgi), men QR yarataman.\n"
-                "Yaratilgan QR kodlarni esa keyin eksport qilib olishingiz mumkin.",
-                reply_markup=build_start_menu(),
-            )
+        await _ensure_user(message)
+        await message.answer(
+            "Salom! Men professional QR botman.\n\n"
+            f"Matn yoki URL yuboring (maksimum {settings.max_qr_content_length} belgi), men QR yarataman.\n"
+            "Yaratilgan QR kodlarni esa keyin eksport qilib olishingiz mumkin.",
+            reply_markup=build_start_menu(),
+        )
     except Exception:
         logger.exception("Failed to handle /start for user_id=%s", getattr(message.from_user, "id", None))
         await message.answer("Xatolik yuz berdi. Iltimos, qayta urinib ko‘ring.")
@@ -71,8 +69,7 @@ async def help_handler(message: Message) -> None:
         f"- {START_MENU_HELP} - ushbu yordam matni\n\n"
         "Buyruqlar:\n"
         "- /start - botni ochish\n"
-        "- /help - yordam olish\n"
-        "- /my_qrcodes - oxirgi saqlangan QR larni ko‘rish",
+        "- /help - yordam olish",
         reply_markup=build_start_menu(),
     )
 

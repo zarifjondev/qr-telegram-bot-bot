@@ -132,7 +132,10 @@ async def get_or_create_qrcode_record(
         if waited_record is not None:
             return waited_record, False
 
-    logger.warning("Record lock contention fallback for telegram_id=%s", telegram_id)
+    if settings.redis_url is None:
+        logger.debug("Record fallback without Redis for telegram_id=%s", telegram_id)
+    else:
+        logger.warning("Record lock contention fallback for telegram_id=%s", telegram_id)
     existing = await find_latest_qrcode_by_content(session, user.id, content)
     if existing is not None:
         return existing, False
