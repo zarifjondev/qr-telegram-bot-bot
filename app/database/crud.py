@@ -53,6 +53,21 @@ async def create_qrcode(session: AsyncSession, user: User, content: str) -> QRCo
     return qr_code
 
 
+async def find_latest_qrcode_by_content(
+    session: AsyncSession, user_id: int, content: str
+) -> QRCode | None:
+    """Return the most recent QR record for an identical payload and owner."""
+
+    statement = (
+        select(QRCode)
+        .where(QRCode.user_id == user_id, QRCode.content == content)
+        .order_by(QRCode.id.desc())
+        .limit(1)
+    )
+    result = await session.execute(statement)
+    return result.scalar_one_or_none()
+
+
 async def get_qrcode_for_user(session: AsyncSession, telegram_id: int, qr_id: int) -> QRCode | None:
     """Fetch a QR code only when it belongs to the given Telegram user."""
 

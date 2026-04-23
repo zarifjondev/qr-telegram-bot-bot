@@ -12,7 +12,6 @@ from app.utils.text import shorten_text
 
 
 START_MENU_QR_CREATE = "📌 QR Yaratish"
-START_MENU_QR_READ = "📷 QR O‘qish"
 START_MENU_MY_QR = "📁 Mening QRlarim"
 START_MENU_HELP = "ℹ️ Yordam"
 
@@ -22,10 +21,9 @@ def build_start_menu() -> ReplyKeyboardMarkup:
 
     builder = ReplyKeyboardBuilder()
     builder.button(text=START_MENU_QR_CREATE)
-    builder.button(text=START_MENU_QR_READ)
     builder.button(text=START_MENU_MY_QR)
     builder.button(text=START_MENU_HELP)
-    builder.adjust(2, 2)
+    builder.adjust(2, 1)
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
 
 
@@ -43,14 +41,6 @@ def build_export_keyboard(qr_id: int) -> InlineKeyboardMarkup:
     builder.button(text="Stiker 16x", callback_data=f"qr_sticker:{qr_id}:16")
     builder.button(text="Stiker 20x", callback_data=f"qr_sticker:{qr_id}:20")
     builder.adjust(2, 2, 2, 2)
-    return builder.as_markup()
-
-
-def build_open_link_keyboard(url: str) -> InlineKeyboardMarkup:
-    """Create a single button keyboard that opens a decoded URL."""
-
-    builder = InlineKeyboardBuilder()
-    builder.button(text="Havolani ochish", url=url)
     return builder.as_markup()
 
 

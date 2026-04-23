@@ -17,6 +17,7 @@ from aiogram.types import BotCommand, ErrorEvent
 from app.config import load_settings
 from app.database.db import init_db
 from app.handlers import routers
+from app.services.cache import close_cache, init_cache
 
 
 logging.basicConfig(
@@ -41,6 +42,7 @@ async def _startup(bot: Bot) -> None:
     """Initialize the database and bot metadata before polling starts."""
 
     await init_db()
+    await init_cache()
     try:
         await _set_bot_commands(bot)
     except TelegramNetworkError:
@@ -51,6 +53,7 @@ async def _startup(bot: Bot) -> None:
 async def _shutdown(bot: Bot) -> None:
     """Close resources when polling stops."""
 
+    await close_cache()
     await bot.session.close()
     logger.info("Bot stopped")
 

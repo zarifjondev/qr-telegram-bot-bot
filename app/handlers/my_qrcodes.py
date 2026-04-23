@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
 from aiogram import F, Router
 from aiogram.filters import Command
@@ -12,10 +13,12 @@ from app.database.crud import get_or_create_user, get_qrcode_for_user, list_rece
 from app.database.db import session_scope
 from app.services.qr_service import build_png_bytes
 from app.utils.keyboards import build_export_keyboard, build_qrcode_list_keyboard
+from app.utils.progress import processing_message
 from app.utils.text import shorten_text
 
 
 router = Router(name="my_qrcodes")
+logger = logging.getLogger(__name__)
 
 
 @router.message(Command("my_qrcodes"))
@@ -26,9 +29,14 @@ async def my_qrcodes_command(message: Message) -> None:
         await message.answer("Foydalanuvchi aniqlanmadi.")
         return
 
-    async with session_scope() as session:
-        await get_or_create_user(session, message.from_user)
-        items = await list_recent_qrcodes(session, message.from_user.id, limit=10)
+    try:
+        async with session_scope() as session:
+            await get_or_create_user(session, message.from_user)
+            items = await list_recent_qrcodes(session, message.from_user.id, limit=10)
+    except Exception:
+        logger.exception("Failed to list user qrcodes for user_id=%s", message.from_user.id)
+        await message.answer("Xatolik yuz berdi. Iltimos, birozdan keyin urinib ko‘ring.")
+        return
 
     if not items:
         await message.answer("Hozircha saqlangan QR kodlar yo‘q.")
@@ -48,20 +56,32 @@ async def qr_details_callback(query: CallbackQuery) -> None:
     if query.from_user is None or query.data is None:
         return
 
-    _, qr_id_value = query.data.split(":", maxsplit=1)
-    qr_id = int(qr_id_value)
-
-    async with session_scope() as session:
-        qr_code = await get_qrcode_for_user(session, query.from_user.id, qr_id)
-
-    if qr_code is None:
-        await query.answer("QR topilmadi.", show_alert=True)
+    try:
+        _, qr_id_value = query.data.split(":", maxsplit=1)
+        qr_id = int(qr_id_value)
+    except (TypeError, ValueError):
+        await query.answer("Noto‘g‘ri so‘rov", show_alert=True)
         return
 
-    preview_bytes = await asyncio.to_thread(build_png_bytes, qr_code.content)
     await query.answer()
-    await query.message.answer_photo(
-        photo=BufferedInputFile(preview_bytes, filename=f"qr_{qr_code.id}.png"),
-        caption=f"QR #{qr_code.id}\n{shorten_text(qr_code.content, 100)}",
-        reply_markup=build_export_keyboard(qr_code.id),
-    )
+    if query.message is None:
+        return
+
+    try:
+        async with processing_message(query.message):
+            async with session_scope() as session:
+                qr_code = await get_qrcode_for_user(session, query.from_user.id, qr_id)
+
+            if qr_code is None:
+                await query.message.answer("QR topilmadi.")
+                return
+
+            preview_bytes = await asyncio.to_thread(build_png_bytes, qr_code.content)
+            await query.message.answer_photo(
+                photo=BufferedInputFile(preview_bytes, filename=f"qr_{qr_code.id}.png"),
+                caption=f"QR #{qr_code.id}\n{shorten_text(qr_code.content, 100)}",
+                reply_markup=build_export_keyboard(qr_code.id),
+            )
+    except Exception:
+        logger.exception("QR details callback failed for user_id=%s", query.from_user.id)
+        await query.message.answer("Xatolik yuz berdi. Iltimos, qayta urinib ko‘ring.")

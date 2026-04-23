@@ -1,1 +1,1 @@
-"""Service layer for QR rendering, PDF generation and decoding."""
+"""Service layer for QR rendering and PDF generation."""

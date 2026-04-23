@@ -6,7 +6,7 @@ Aiogram 3, async SQLAlchemy va SQLite asosida yozilgan zamonaviy Telegram QR bot
 
 - Matn yoki URL dan QR kod yaratadi.
 - QR ni PNG ko‘rinishda yuboradi va ma'lumotni SQLite bazaga saqlaydi.
-- Rasm ichidagi QR ni pyzbar yordamida o‘qiydi.
+- Redis cache orqali bir xil matn uchun QR ni qayta generatsiya qilmaydi.
 - Bir xil mazmundan PNG, JPG, SVG va PDF formatlarda fayl beradi.
 - 1x, 4x, 9x, 16x variantlarda A4 stiker varaqasini yaratadi.
 - Menyu asosidagi qulay Telegram interfeysiga ega.
@@ -26,12 +26,12 @@ project/
 │   ├── handlers/
 │   │   ├── export.py
 │   │   ├── my_qrcodes.py
-│   │   ├── qr_decode.py
 │   │   ├── qr_generate.py
 │   │   └── start.py
 │   ├── services/
-│   │   ├── decode_service.py
+│   │   ├── cache.py
 │   │   ├── pdf_service.py
+│   │   ├── qr_generation_service.py
 │   │   └── qr_service.py
 │   └── utils/
 │       ├── keyboards.py
@@ -46,6 +46,13 @@ Loyiha ildizida `.env` fayl yarating:
 BOT_TOKEN=123456:ABCDEF_your_telegram_token
 DATABASE_URL=sqlite+aiosqlite:///./data/qrbot.db
 MAX_QR_CONTENT_LENGTH=500
+# Redis ixtiyoriy. Bo'sh qoldirilsa cache o'chiriladi.
+REDIS_URL=
+# Redis ishlatmoqchi bo'lsangiz, masalan:
+# REDIS_URL=redis://localhost:6379/0
+QR_PNG_CACHE_TTL_SECONDS=3600
+QR_RECORD_CACHE_TTL_SECONDS=86400
+QR_GENERATION_LOCK_TTL_SECONDS=10
 # ixtiyoriy: tarmoq cheklovi bo'lsa HTTP(S) proxy
 # TELEGRAM_PROXY=http://user:pass@host:port
 ```
@@ -140,6 +147,6 @@ Muhim:
 - Bot ishga tushganda kerakli jadvallar avtomatik yaratiladi.
 - Vaqtinchalik export fayllari diskka yozilmaydi, xotirada ishlanadi.
 - QR uchun matn uzunligi `MAX_QR_CONTENT_LENGTH` orqali cheklanadi (standart: 500 belgi).
-- Rasm ichidagi QR o'qish `pyzbar` ishlay olgan muhitda faol; PythonAnywhere cheklovi bo'lsa, botning qolgan funksiyalari ishlashda davom etadi.
+- Redis ishlamasa bot avtomatik ravishda cache-siz rejimda ishlashda davom etadi.
 - Agar `Cannot connect to host api.telegram.org:443` xatosi qolsa, `.env` ichida `TELEGRAM_PROXY` belgilang yoki hosting tarmoq cheklovlarini tekshiring.
 
