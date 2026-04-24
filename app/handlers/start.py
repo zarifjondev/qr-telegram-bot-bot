@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import logging
+from html import escape
 
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
 from app.config import load_settings
-from app.database.crud import get_or_create_user
+from app.database.crud import get_or_create_user, get_short_payload_by_short_id
 from app.database.db import session_scope
 from app.handlers.my_qrcodes import my_qrcodes_command
+from app.services.short_link_service import extract_short_id_from_start_argument
 from app.utils.keyboards import (
     START_MENU_HELP,
     START_MENU_MY_QR,
@@ -41,6 +43,25 @@ async def start_handler(message: Message) -> None:
 
     try:
         await _ensure_user(message)
+
+        start_argument = ""
+        if message.text:
+            parts = message.text.split(maxsplit=1)
+            if len(parts) > 1:
+                start_argument = parts[1].strip()
+
+        short_id = extract_short_id_from_start_argument(start_argument) if start_argument else None
+        if short_id:
+            async with session_scope() as session:
+                payload = await get_short_payload_by_short_id(session, short_id)
+            if payload is not None:
+                await message.answer(
+                    "Uzun matn topildi:\n"
+                    f"<code>{escape(payload.content[:3500])}</code>",
+                    reply_markup=build_start_menu(),
+                )
+                return
+
         await message.answer(
             "Salom! Men professional QR botman.\n\n"
             f"Matn yoki URL yuboring (maksimum {settings.max_qr_content_length} belgi), men QR yarataman.\n"

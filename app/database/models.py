@@ -42,3 +42,17 @@ class QRCode(Base):
     )
 
     user: Mapped[User] = relationship(back_populates="qrcodes")
+
+
+class ShortPayload(Base):
+    """Persistent mapping from compact short ID to long original content."""
+
+    __tablename__ = "short_payloads"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    short_id: Mapped[str] = mapped_column(String(16), unique=True, index=True, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

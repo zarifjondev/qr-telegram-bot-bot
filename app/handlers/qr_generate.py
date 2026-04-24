@@ -8,9 +8,10 @@ from aiogram import F, Router
 from aiogram.types import BufferedInputFile, Message
 
 from app.config import load_settings
-from app.database.crud import get_or_create_user
+from app.database.crud import get_or_create_short_payload, get_or_create_user
 from app.database.db import session_scope
 from app.services.qr_generation_service import get_or_build_png_bytes, get_or_create_qrcode_record
+from app.services.short_link_service import build_short_link
 from app.utils.keyboards import (
     START_MENU_HELP,
     START_MENU_MY_QR,
@@ -70,8 +71,16 @@ async def qr_generate_handler(message: Message) -> None:
 
     try:
         async with processing_message(message):
+            qr_payload = content
+            short_link: str | None = None
+
             async with session_scope() as session:
                 user = await get_or_create_user(session, message.from_user)
+                if len(content) >= settings.qr_short_content_threshold:
+                    short_payload = await get_or_create_short_payload(session, content)
+                    short_link = build_short_link(short_payload.short_id)
+                    qr_payload = short_link
+
                 qr_code, created = await get_or_create_qrcode_record(
                     session=session,
                     user=user,
@@ -79,12 +88,14 @@ async def qr_generate_handler(message: Message) -> None:
                     content=content,
                 )
 
-            png_bytes, cache_hit = await get_or_build_png_bytes(content)
+            png_bytes, cache_hit = await get_or_build_png_bytes(qr_payload)
 
             preview = BufferedInputFile(png_bytes, filename=f"qr_{qr_code.id}.png")
             source = "cache" if cache_hit else "generated"
             status = "mavjud" if not created else "yangi"
             caption = f"QR tayyor ({status}, {source}). ID: {qr_code.id}\nMatn: {content[:120]}"
+            if short_link is not None:
+                caption += f"\nShort link: {short_link}"
             await message.answer_photo(
                 photo=preview,
                 caption=caption,

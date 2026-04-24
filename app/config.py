@@ -22,6 +22,8 @@ class Settings:
     qr_png_cache_ttl_seconds: int = 3600
     qr_record_cache_ttl_seconds: int = 86400
     qr_generation_lock_ttl_seconds: int = 10
+    qr_short_content_threshold: int = 180
+    short_link_base_url: str = "https://example.com/r"
 
 
 def load_settings() -> Settings:
@@ -74,6 +76,18 @@ def load_settings() -> Settings:
     if qr_generation_lock_ttl_seconds < 1:
         raise RuntimeError("QR_GENERATION_LOCK_TTL_SECONDS 1 dan katta bo‘lishi kerak")
 
+    short_threshold_raw = os.getenv("QR_SHORT_CONTENT_THRESHOLD", "180").strip()
+    try:
+        qr_short_content_threshold = int(short_threshold_raw)
+    except ValueError as error:
+        raise RuntimeError("QR_SHORT_CONTENT_THRESHOLD butun son bo‘lishi kerak") from error
+    if qr_short_content_threshold < 50:
+        raise RuntimeError("QR_SHORT_CONTENT_THRESHOLD 50 dan katta bo‘lishi kerak")
+
+    short_link_base_url = os.getenv("SHORT_LINK_BASE_URL", "https://example.com/r").strip().rstrip("/")
+    if not short_link_base_url:
+        raise RuntimeError("SHORT_LINK_BASE_URL bo‘sh bo‘lmasligi kerak")
+
     return Settings(
         bot_token=bot_token,
         database_url=database_url,
@@ -82,4 +96,6 @@ def load_settings() -> Settings:
         qr_png_cache_ttl_seconds=qr_png_cache_ttl_seconds,
         qr_record_cache_ttl_seconds=qr_record_cache_ttl_seconds,
         qr_generation_lock_ttl_seconds=qr_generation_lock_ttl_seconds,
+        qr_short_content_threshold=qr_short_content_threshold,
+        short_link_base_url=short_link_base_url,
     )
