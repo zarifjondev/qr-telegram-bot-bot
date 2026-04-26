@@ -44,6 +44,25 @@ def build_export_keyboard(qr_id: int) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def build_logo_choice_keyboard() -> InlineKeyboardMarkup:
+    """Create inline buttons for optional logo flow."""
+
+    builder = InlineKeyboardBuilder()
+    builder.button(text="Ha 🎨", callback_data="qr_logo:yes")
+    builder.button(text="Yo‘q ❌", callback_data="qr_logo:no")
+    builder.adjust(2)
+    return builder.as_markup()
+
+
+def build_open_url_keyboard(url: str) -> InlineKeyboardMarkup:
+    """Create one-click button to open resolved URL in browser."""
+
+    builder = InlineKeyboardBuilder()
+    builder.button(text="🌐 Linkni ochish", url=url)
+    builder.adjust(1)
+    return builder.as_markup()
+
+
 def build_qrcode_list_keyboard(items: Sequence[QRCode]) -> InlineKeyboardMarkup:
     """Create a compact keyboard for the latest QR code records."""
 

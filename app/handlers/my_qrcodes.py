@@ -8,7 +8,7 @@ import logging
 from aiogram import F, Router
 from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
-from app.database.crud import get_or_create_user, get_qrcode_for_user, list_recent_qrcodes
+from app.database.crud import get_or_create_user, get_qrcode_by_id, get_qrcode_for_user, list_recent_qrcodes
 from app.database.db import session_scope
 from app.services.qr_service import build_png_bytes
 from app.utils.keyboards import build_export_keyboard, build_qrcode_list_keyboard
@@ -69,9 +69,14 @@ async def qr_details_callback(query: CallbackQuery) -> None:
         async with processing_message(query.message):
             async with session_scope() as session:
                 qr_code = await get_qrcode_for_user(session, query.from_user.id, qr_id)
+                if qr_code is None:
+                    any_owner_qr = await get_qrcode_by_id(session, qr_id)
 
             if qr_code is None:
-                await query.message.answer("QR topilmadi.")
+                if any_owner_qr is not None:
+                    await query.message.answer("Bu QR sizga tegishli emas.")
+                else:
+                    await query.message.answer("QR topilmadi. Ehtimol, eski tugma bosildi. Yangidan QR yarating.")
                 return
 
             preview_bytes = await asyncio.to_thread(build_png_bytes, qr_code.content)

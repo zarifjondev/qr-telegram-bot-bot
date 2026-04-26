@@ -11,7 +11,7 @@ settings = load_settings()
 def build_short_link(short_id: str) -> str:
     """Build a compact URL included inside QR for long text payloads."""
 
-    return f"{settings.short_link_base_url}/{short_id}"
+    return f"{settings.short_link_base_url}_{short_id}"
 
 
 def extract_short_id_from_start_argument(argument: str) -> str | None:

@@ -27,6 +27,14 @@ def build_content_hash(content: str) -> str:
     return hashlib.sha256(normalized).hexdigest()
 
 
+def build_logo_hash(logo_bytes: bytes | None) -> str | None:
+    """Build a stable hash for logo-aware deduplication."""
+
+    if logo_bytes is None:
+        return None
+    return hashlib.sha256(logo_bytes).hexdigest()
+
+
 def _png_cache_key(content_hash: str) -> str:
     return f"qr:png:{content_hash}"
 
@@ -35,12 +43,14 @@ def _png_lock_key(content_hash: str) -> str:
     return f"lock:qr:png:{content_hash}"
 
 
-def _record_cache_key(telegram_id: int, content_hash: str) -> str:
-    return f"qr:record:{telegram_id}:{content_hash}"
+def _record_cache_key(telegram_id: int, content_hash: str, logo_hash: str | None) -> str:
+    suffix = logo_hash or "no-logo"
+    return f"qr:record:{telegram_id}:{content_hash}:{suffix}"
 
 
-def _record_lock_key(telegram_id: int, content_hash: str) -> str:
-    return f"lock:qr:record:{telegram_id}:{content_hash}"
+def _record_lock_key(telegram_id: int, content_hash: str, logo_hash: str | None) -> str:
+    suffix = logo_hash or "no-logo"
+    return f"lock:qr:record:{telegram_id}:{content_hash}:{suffix}"
 
 
 async def get_or_build_png_bytes(content: str) -> tuple[bytes, bool]:
@@ -87,11 +97,13 @@ async def get_or_create_qrcode_record(
     user: User,
     telegram_id: int,
     content: str,
+    logo_bytes: bytes | None = None,
 ) -> tuple[QRCode, bool]:
     """Return existing QR record for same payload or create a new one once."""
 
     content_hash = build_content_hash(content)
-    cache_key = _record_cache_key(telegram_id, content_hash)
+    logo_hash = build_logo_hash(logo_bytes)
+    cache_key = _record_cache_key(telegram_id, content_hash, logo_hash)
 
     cached_qr_id = await cache.get_int(cache_key)
     if cached_qr_id is not None:
@@ -99,7 +111,7 @@ async def get_or_create_qrcode_record(
         if cached_record is not None:
             return cached_record, False
 
-    lock_name = _record_lock_key(telegram_id, content_hash)
+    lock_name = _record_lock_key(telegram_id, content_hash, logo_hash)
     token = uuid4().hex
     lock_acquired = await cache.acquire_lock(
         lock_name,
@@ -115,12 +127,18 @@ async def get_or_create_qrcode_record(
                 if cached_record is not None:
                     return cached_record, False
 
-            existing = await find_latest_qrcode_by_content(session, user.id, content)
+            existing = await find_latest_qrcode_by_content(session, user.id, content, logo_hash=logo_hash)
             if existing is not None:
                 await cache.set_int(cache_key, existing.id, ttl_seconds=settings.qr_record_cache_ttl_seconds)
                 return existing, False
 
-            created = await create_qrcode(session, user, content)
+            created = await create_qrcode(
+                session,
+                user,
+                content,
+                logo_hash=logo_hash,
+                logo_bytes=logo_bytes,
+            )
             await cache.set_int(cache_key, created.id, ttl_seconds=settings.qr_record_cache_ttl_seconds)
             return created, True
         finally:
@@ -136,9 +154,15 @@ async def get_or_create_qrcode_record(
         logger.debug("Record fallback without Redis for telegram_id=%s", telegram_id)
     else:
         logger.warning("Record lock contention fallback for telegram_id=%s", telegram_id)
-    existing = await find_latest_qrcode_by_content(session, user.id, content)
+    existing = await find_latest_qrcode_by_content(session, user.id, content, logo_hash=logo_hash)
     if existing is not None:
         return existing, False
 
-    created = await create_qrcode(session, user, content)
+    created = await create_qrcode(
+        session,
+        user,
+        content,
+        logo_hash=logo_hash,
+        logo_bytes=logo_bytes,
+    )
     return created, True

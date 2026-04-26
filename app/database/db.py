@@ -7,6 +7,7 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 
 from sqlalchemy.engine import make_url
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import load_settings
@@ -64,6 +65,15 @@ async def init_db() -> None:
 
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
+
+        # Lightweight migration path for existing SQLite deployments.
+        table_info = await connection.execute(text("PRAGMA table_info(qrcodes)"))
+        existing_columns = {row[1] for row in table_info.fetchall()}
+
+        if "logo_hash" not in existing_columns:
+            await connection.execute(text("ALTER TABLE qrcodes ADD COLUMN logo_hash VARCHAR(64)"))
+        if "logo_bytes" not in existing_columns:
+            await connection.execute(text("ALTER TABLE qrcodes ADD COLUMN logo_bytes BLOB"))
 
 
 @asynccontextmanager

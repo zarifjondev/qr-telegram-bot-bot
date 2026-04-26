@@ -8,16 +8,26 @@ import logging
 from aiogram import F, Router
 from aiogram.types import BufferedInputFile, CallbackQuery
 
-from app.database.crud import get_qrcode_for_user
+from app.config import load_settings
+from app.database.crud import get_or_create_short_payload, get_qrcode_by_id, get_qrcode_for_user
 from app.database.db import session_scope
 from app.services.pdf_service import build_single_qr_pdf_bytes, build_sticker_sheet_pdf_bytes
-from app.services.qr_service import build_jpg_bytes, build_png_bytes, build_svg_bytes
+from app.services.qr_service import (
+    build_jpg_bytes,
+    build_logo_qr_jpg_bytes,
+    build_logo_qr_png_bytes,
+    build_logo_qr_svg_bytes,
+    build_png_bytes,
+    build_svg_bytes,
+)
+from app.services.short_link_service import build_short_link
 from app.utils.keyboards import build_export_keyboard
 from app.utils.progress import processing_message
 
 
 router = Router(name="export")
 logger = logging.getLogger(__name__)
+settings = load_settings()
 _ALLOWED_STICKER_COPIES = {1, 4, 9, 16, 20}
 
 
@@ -72,22 +82,42 @@ async def qr_export_callback(query: CallbackQuery) -> None:
         async with processing_message(query.message):
             async with session_scope() as session:
                 qr_code = await get_qrcode_for_user(session, query.from_user.id, qr_id)
+                if qr_code is None:
+                    any_owner_qr = await get_qrcode_by_id(session, qr_id)
 
             if qr_code is None:
-                await query.message.answer("QR topilmadi.")
+                if any_owner_qr is not None:
+                    await query.message.answer("Bu QR sizga tegishli emas.")
+                else:
+                    await query.message.answer("QR topilmadi. Ehtimol, eski tugma bosildi. Yangidan QR yarating.")
                 return
 
+            render_content = qr_code.content
+            if len(render_content) >= settings.qr_short_content_threshold:
+                async with session_scope() as session:
+                    short_payload = await get_or_create_short_payload(session, qr_code.content)
+                render_content = build_short_link(short_payload.short_id)
+
             if export_format == "png":
-                data = await asyncio.to_thread(build_png_bytes, qr_code.content)
+                if qr_code.logo_bytes is not None:
+                    data = await asyncio.to_thread(build_logo_qr_png_bytes, render_content, qr_code.logo_bytes)
+                else:
+                    data = await asyncio.to_thread(build_png_bytes, render_content)
                 file_name = f"qr_{qr_code.id}.png"
             elif export_format == "jpg":
-                data = await asyncio.to_thread(build_jpg_bytes, qr_code.content)
+                if qr_code.logo_bytes is not None:
+                    data = await asyncio.to_thread(build_logo_qr_jpg_bytes, render_content, qr_code.logo_bytes)
+                else:
+                    data = await asyncio.to_thread(build_jpg_bytes, render_content)
                 file_name = f"qr_{qr_code.id}.jpg"
             elif export_format == "svg":
-                data = await asyncio.to_thread(build_svg_bytes, qr_code.content)
+                if qr_code.logo_bytes is not None:
+                    data = await asyncio.to_thread(build_logo_qr_svg_bytes, render_content, qr_code.logo_bytes)
+                else:
+                    data = await asyncio.to_thread(build_svg_bytes, render_content)
                 file_name = f"qr_{qr_code.id}.svg"
             elif export_format == "pdf":
-                data = await asyncio.to_thread(build_single_qr_pdf_bytes, qr_code.content)
+                data = await asyncio.to_thread(build_single_qr_pdf_bytes, render_content, qr_code.logo_bytes)
                 file_name = f"qr_{qr_code.id}.pdf"
             else:
                 await query.message.answer("Noto‘g‘ri yuklab olish formati.")
@@ -95,7 +125,7 @@ async def qr_export_callback(query: CallbackQuery) -> None:
 
             await query.message.answer_document(
                 document=BufferedInputFile(data, filename=file_name),
-                caption=f"Format: {export_format.upper()}",
+                caption=f"Format turi: {export_format.upper()}",
                 reply_markup=build_export_keyboard(qr_code.id),
             )
     except Exception:
@@ -125,12 +155,28 @@ async def qr_sticker_callback(query: CallbackQuery) -> None:
         async with processing_message(query.message):
             async with session_scope() as session:
                 qr_code = await get_qrcode_for_user(session, query.from_user.id, qr_id)
+                if qr_code is None:
+                    any_owner_qr = await get_qrcode_by_id(session, qr_id)
 
             if qr_code is None:
-                await query.message.answer("QR topilmadi.")
+                if any_owner_qr is not None:
+                    await query.message.answer("Bu QR sizga tegishli emas.")
+                else:
+                    await query.message.answer("QR topilmadi. Ehtimol, eski tugma bosildi. Yangidan QR yarating.")
                 return
 
-            sheet_bytes = await asyncio.to_thread(build_sticker_sheet_pdf_bytes, qr_code.content, copies)
+            render_content = qr_code.content
+            if len(render_content) >= settings.qr_short_content_threshold:
+                async with session_scope() as session:
+                    short_payload = await get_or_create_short_payload(session, qr_code.content)
+                render_content = build_short_link(short_payload.short_id)
+
+            sheet_bytes = await asyncio.to_thread(
+                build_sticker_sheet_pdf_bytes,
+                render_content,
+                copies,
+                qr_code.logo_bytes,
+            )
             await query.message.answer_document(
                 document=BufferedInputFile(sheet_bytes, filename=f"qr_{qr_code.id}_sheet_{copies}x.pdf"),
                 caption=f"Chop etish varaqasi: {copies}x",

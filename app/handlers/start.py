@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from html import escape
+from urllib.parse import urlparse
 
 from aiogram import F, Router
 from aiogram.filters import Command
@@ -18,6 +19,7 @@ from app.utils.keyboards import (
     START_MENU_HELP,
     START_MENU_MY_QR,
     START_MENU_QR_CREATE,
+    build_open_url_keyboard,
     build_start_menu,
 )
 
@@ -35,6 +37,13 @@ async def _ensure_user(message: Message) -> None:
 
     async with session_scope() as session:
         await get_or_create_user(session, message.from_user)
+
+
+def _is_http_url(value: str) -> bool:
+    """Return True when value is a browser-openable HTTP(S) URL."""
+
+    parsed = urlparse(value.strip())
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
 
 
 @router.message(Command("start"))
@@ -55,9 +64,18 @@ async def start_handler(message: Message) -> None:
             async with session_scope() as session:
                 payload = await get_short_payload_by_short_id(session, short_id)
             if payload is not None:
+                content = payload.content.strip()
+                if _is_http_url(content):
+                    await message.answer(
+                        "Asl link topildi. Browserda ochish uchun tugmani bosing.",
+                        reply_markup=build_open_url_keyboard(content),
+                    )
+                    await message.answer(content, reply_markup=build_start_menu())
+                    return
+
                 await message.answer(
                     "Uzun matn topildi:\n"
-                    f"<code>{escape(payload.content[:3500])}</code>",
+                    f"<code>{escape(content[:3500])}</code>",
                     reply_markup=build_start_menu(),
                 )
                 return

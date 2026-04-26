@@ -46,10 +46,21 @@ async def get_or_create_user(session: AsyncSession, telegram_user: TelegramUser)
     return user
 
 
-async def create_qrcode(session: AsyncSession, user: User, content: str) -> QRCode:
+async def create_qrcode(
+    session: AsyncSession,
+    user: User,
+    content: str,
+    logo_hash: str | None = None,
+    logo_bytes: bytes | None = None,
+) -> QRCode:
     """Persist a generated QR code payload for the given user."""
 
-    qr_code = QRCode(user_id=user.id, content=content)
+    qr_code = QRCode(
+        user_id=user.id,
+        content=content,
+        logo_hash=logo_hash,
+        logo_bytes=logo_bytes,
+    )
     session.add(qr_code)
     await session.commit()
     await session.refresh(qr_code)
@@ -57,16 +68,27 @@ async def create_qrcode(session: AsyncSession, user: User, content: str) -> QRCo
 
 
 async def find_latest_qrcode_by_content(
-    session: AsyncSession, user_id: int, content: str
+    session: AsyncSession,
+    user_id: int,
+    content: str,
+    logo_hash: str | None = None,
 ) -> QRCode | None:
     """Return the most recent QR record for an identical payload and owner."""
 
-    statement = (
-        select(QRCode)
-        .where(QRCode.user_id == user_id, QRCode.content == content)
-        .order_by(QRCode.id.desc())
-        .limit(1)
-    )
+    if logo_hash is None:
+        statement = (
+            select(QRCode)
+            .where(QRCode.user_id == user_id, QRCode.content == content, QRCode.logo_hash.is_(None))
+            .order_by(QRCode.id.desc())
+            .limit(1)
+        )
+    else:
+        statement = (
+            select(QRCode)
+            .where(QRCode.user_id == user_id, QRCode.content == content, QRCode.logo_hash == logo_hash)
+            .order_by(QRCode.id.desc())
+            .limit(1)
+        )
     result = await session.execute(statement)
     return result.scalar_one_or_none()
 
@@ -80,6 +102,13 @@ async def get_qrcode_for_user(session: AsyncSession, telegram_id: int, qr_id: in
         .where(User.telegram_id == telegram_id, QRCode.id == qr_id)
     )
     result = await session.execute(statement)
+    return result.scalar_one_or_none()
+
+
+async def get_qrcode_by_id(session: AsyncSession, qr_id: int) -> QRCode | None:
+    """Fetch a QR code by primary key without ownership checks."""
+
+    result = await session.execute(select(QRCode).where(QRCode.id == qr_id))
     return result.scalar_one_or_none()
 
 
