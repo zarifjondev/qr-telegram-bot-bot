@@ -72,7 +72,7 @@ async def _persist_qrcode(
     return qr_code.id, created
 
 
-@router.message(F.text)
+@router.message(F.text & ~F.text.startswith("/"))
 async def qr_generate_handler(message: Message) -> None:
     """Start interactive QR flow and ask whether logo should be embedded."""
 

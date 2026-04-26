@@ -14,6 +14,7 @@ from app.config import load_settings
 from app.database.crud import get_or_create_user, get_short_payload_by_short_id
 from app.database.db import session_scope
 from app.handlers.my_qrcodes import my_qrcodes_command
+from app.services.qr_logo_state import logo_flow_state_store
 from app.services.short_link_service import extract_short_id_from_start_argument
 from app.utils.keyboards import (
     START_MENU_HELP,
@@ -51,6 +52,10 @@ async def start_handler(message: Message) -> None:
     """Show the main menu and register the user."""
 
     try:
+        # /start should always restart the user flow from scratch.
+        if message.from_user is not None:
+            await logo_flow_state_store.clear(message.from_user.id)
+
         await _ensure_user(message)
 
         start_argument = ""

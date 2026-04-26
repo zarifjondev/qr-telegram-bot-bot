@@ -53,6 +53,10 @@ REDIS_URL=
 QR_PNG_CACHE_TTL_SECONDS=3600
 QR_RECORD_CACHE_TTL_SECONDS=86400
 QR_GENERATION_LOCK_TTL_SECONDS=10
+# qisqa link bazasi (ixtiyoriy)
+SHORT_LINK_BASE_URL=https://example.com/r
+# Adminlar ro'yxati (vergul bilan): faqat shu IDlar /broadcast ishlatadi
+ADMIN_TELEGRAM_IDS=123456789
 # ixtiyoriy: tarmoq cheklovi bo'lsa HTTP(S) proxy
 # TELEGRAM_PROXY=http://user:pass@host:port
 ```
@@ -85,6 +89,17 @@ yoki
 ```bash
 python app/bot.py
 ```
+
+## Admin Xabar Yuborish
+
+- Admin Telegram akkauntidan quyidagi buyruqni yuboring:
+
+```text
+/broadcast <xabar matni>
+```
+
+- Bot xabarni avval `/start` bosgan barcha foydalanuvchilarga yuboradi.
+- Buyruq faqat `.env` dagi `ADMIN_TELEGRAM_IDS` ro'yxatiga kirgan adminlar uchun ishlaydi.
 
 ## PythonAnywhere (nohup bilan doimiy ishga tushirish)
 

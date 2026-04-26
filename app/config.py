@@ -24,6 +24,7 @@ class Settings:
     qr_generation_lock_ttl_seconds: int = 10
     qr_short_content_threshold: int = 180
     short_link_base_url: str = "https://example.com/r"
+    admin_telegram_ids: tuple[int, ...] = ()
 
 
 def load_settings() -> Settings:
@@ -88,6 +89,18 @@ def load_settings() -> Settings:
     if not short_link_base_url:
         raise RuntimeError("SHORT_LINK_BASE_URL bo‘sh bo‘lmasligi kerak")
 
+    admin_ids_raw = os.getenv("ADMIN_TELEGRAM_IDS", "").strip()
+    admin_telegram_ids: list[int] = []
+    if admin_ids_raw:
+        for chunk in admin_ids_raw.split(","):
+            value = chunk.strip()
+            if not value:
+                continue
+            try:
+                admin_telegram_ids.append(int(value))
+            except ValueError as error:
+                raise RuntimeError("ADMIN_TELEGRAM_IDS faqat butun son IDlardan iborat bo‘lishi kerak") from error
+
     return Settings(
         bot_token=bot_token,
         database_url=database_url,
@@ -98,4 +111,5 @@ def load_settings() -> Settings:
         qr_generation_lock_ttl_seconds=qr_generation_lock_ttl_seconds,
         qr_short_content_threshold=qr_short_content_threshold,
         short_link_base_url=short_link_base_url,
+        admin_telegram_ids=tuple(admin_telegram_ids),
     )

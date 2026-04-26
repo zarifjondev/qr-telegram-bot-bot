@@ -112,6 +112,30 @@ async def get_qrcode_by_id(session: AsyncSession, qr_id: int) -> QRCode | None:
     return result.scalar_one_or_none()
 
 
+async def get_user_by_telegram_id(session: AsyncSession, telegram_id: int) -> User | None:
+    """Fetch a user row by Telegram ID."""
+
+    result = await session.execute(select(User).where(User.telegram_id == telegram_id))
+    return result.scalar_one_or_none()
+
+
+async def list_user_telegram_ids_after(
+    session: AsyncSession,
+    after_user_pk: int,
+    limit: int,
+) -> list[tuple[int, int]]:
+    """Return (user_pk, telegram_id) page after a given PK for batch processing."""
+
+    statement = (
+        select(User.id, User.telegram_id)
+        .where(User.id > after_user_pk)
+        .order_by(User.id.asc())
+        .limit(limit)
+    )
+    result = await session.execute(statement)
+    return [(row[0], row[1]) for row in result.all()]
+
+
 async def list_recent_qrcodes(
     session: AsyncSession, telegram_id: int, limit: int = 10
 ) -> Sequence[QRCode]:
